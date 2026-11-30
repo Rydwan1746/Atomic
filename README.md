@@ -39,7 +39,7 @@ Every functional requirement in the PRD (FR-1 to FR-26) is built. The notes belo
 - **In-tab reminders (FR-25):** per habit, at the intention time, only while Atomic is open in a tab.
 - **Passphrase protection (FR-26):** optional; encrypts everything stored on the device and asks for the passphrase when Atomic opens. There is no recovery if the passphrase is lost.
 - **Backups:** JSON download and restore, a separate encrypted backup file, a reminder on Today when the last backup is 14+ days old, and a request to the browser to keep Atomic's data.
-- **Security policy:** `index.html` allows scripts only from the site itself, and network requests only to local Ollama (`localhost`, `127.0.0.1`) and the Gemini, Anthropic and OpenAI APIs.
+- **Security policy:** `index.html` (and, on Vercel, the headers in `vercel.json`) allows scripts only from the site itself, and network requests only to local Ollama (`localhost`, `127.0.0.1`) and the Gemini, Anthropic and OpenAI APIs.
 
 Planned for later: see [`docs/LATER.md`](docs/LATER.md).
 
@@ -120,7 +120,7 @@ Rules: `core/`, `domain/` and `ai/` contain no DOM code. Only `storage.js` reads
 
 ## Deploying
 
-See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
+Vercel is the recommended host (`vercel.json` and `.vercelignore` are included). Steps for Vercel, GitHub Pages, Netlify and Cloudflare Pages are in [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md).
 
 ## Themes
 

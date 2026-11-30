@@ -1,0 +1,6 @@
+# Not part of the website: keep these out of the Vercel deployment.
+tests/
+docs/
+.github/
+_bmad-output/
+README.md

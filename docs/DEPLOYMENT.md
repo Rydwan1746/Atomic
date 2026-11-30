@@ -2,7 +2,30 @@
 
 Atomic is a folder of static files (HTML, CSS, JavaScript modules). There is no build step and no server code, so any static host can serve it. All data stays in each visitor's own browser; deploying a copy does not share anyone's data.
 
-## Option A: GitHub Pages (recommended, free)
+## Option A: Vercel (recommended)
+
+The repository already contains what Vercel needs:
+- `vercel.json` sends security headers with every page: the same Content-Security-Policy as `index.html`, plus a rule that stops other sites from embedding Atomic in a frame, no referrer, and no camera, microphone or location access.
+- `.vercelignore` keeps `tests/`, `docs/`, `.github/`, `_bmad-output/` and `README.md` out of the published site.
+
+Steps:
+1. On vercel.com, choose **Add New > Project** and import the GitHub repository.
+2. **Framework Preset:** Other. **Build Command:** leave empty. **Output Directory:** leave as the project root. **Install Command:** leave as is (there are no dependencies).
+3. Press **Deploy**. The production address looks like `https://<project>.vercel.app`; a custom domain can be added under **Settings > Domains**.
+
+Every push to `main` updates the production site. Vercel also builds a preview for each branch and pull request.
+
+For a review round:
+- **Share the production address only.** Preview addresses are usually behind a Vercel login (Settings > Deployment Protection), and each address keeps its own separate data, so a reviewer moving between addresses would see an empty app.
+- **Leave Vercel Analytics and Speed Insights off.** They add tracking scripts, which the PRD rules out (no tracking), and the security policy would block them.
+- **Plan:** the free Hobby plan is for personal, non-commercial projects. A commercial launch needs the Pro plan.
+- **Check the headers** after the first deploy:
+
+  ```bash
+  curl -sI https://<project>.vercel.app/ | grep -i content-security-policy
+  ```
+
+## Option A2: GitHub Pages (free)
 
 The repository is already on GitHub, so this takes about two minutes.
 
@@ -18,6 +41,8 @@ Notes:
 - **Custom domain (optional):** Settings > Pages > Custom domain, then add the DNS record GitHub shows. Tick **Enforce HTTPS**.
 
 ## Option B: Netlify or Cloudflare Pages
+
+(These do not read `vercel.json`; the security policy still applies through the tag in `index.html`, but the extra headers do not.)
 
 Both work with the same settings:
 - **Build command:** none (leave empty).
@@ -45,22 +70,22 @@ If passphrase protection is on, the JSON backup is not encrypted: store it somew
 
 Ollama runs on your own computer at `http://localhost:11434`. A hosted site can still use it from that computer, with two extra steps.
 
-**1. Allow the site's address in Ollama.** Ollama only accepts browser requests from addresses it is told to trust. Set `OLLAMA_ORIGINS` to your site's origin (scheme and host, no path), then restart Ollama:
+**1. Allow the site's address in Ollama.** Ollama only accepts browser requests from addresses it is told to trust. Set `OLLAMA_ORIGINS` to your site's origin (scheme and host, no path, for example `https://<project>.vercel.app` or `https://<your-username>.github.io`), then restart Ollama:
 
 - **macOS (Ollama app):** run the command below in Terminal, then quit and reopen Ollama.
 
   ```bash
-  launchctl setenv OLLAMA_ORIGINS "https://<your-username>.github.io"
+  launchctl setenv OLLAMA_ORIGINS "https://<project>.vercel.app"
   ```
 
 - **Linux (systemd service):** run `sudo systemctl edit ollama`, add the two lines below, save, then run `sudo systemctl restart ollama`.
 
   ```ini
   [Service]
-  Environment="OLLAMA_ORIGINS=https://<your-username>.github.io"
+  Environment="OLLAMA_ORIGINS=https://<project>.vercel.app"
   ```
 
-- **Windows:** add a user environment variable `OLLAMA_ORIGINS` with the value `https://<your-username>.github.io` (Settings > System > About > Advanced system settings > Environment Variables), then quit and restart Ollama from the system tray.
+- **Windows:** add a user environment variable `OLLAMA_ORIGINS` with the value `https://<project>.vercel.app` (Settings > System > About > Advanced system settings > Environment Variables), then quit and restart Ollama from the system tray.
 
 **2. Let the browser reach localhost.** A secure (https) page talking to `http://localhost` is treated specially by browsers:
 - Chrome, Edge and Firefox allow it. Recent versions of Chrome may show a prompt asking whether the site may access devices on your local network: choose **Allow**.
