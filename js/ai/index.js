@@ -23,9 +23,13 @@ const KEY_PROVIDERS = ['gemini', 'anthropic', 'openai'];
 // Normalises old and new settings shapes into one object. Does not mutate the input.
 export function aiSettings(state) {
   const raw = state?.settings?.ai || {};
-  const provider = raw.provider === 'byok' ? (raw.vendor || 'anthropic') : (raw.provider || 'none');
+  // Atomic AI is the default until the user picks a provider themselves in Me > AI ("chosen").
+  // Older saved states have provider 'none' without having chosen it, so they move to Atomic AI too.
+  let provider = raw.provider === 'byok' ? (raw.vendor || 'anthropic') : raw.provider;
+  if (!provider || (provider === 'none' && !raw.chosen)) provider = 'atomic';
   return {
-    provider: PROVIDERS[provider] ? provider : 'none',
+    provider: PROVIDERS[provider] ? provider : 'atomic',
+    chosen: Boolean(raw.chosen),
     ollama: {
       endpoint: raw.ollama?.endpoint || raw.endpoint || DEFAULTS.ollama.endpoint,
       model: raw.ollama?.model || raw.ollamaModel || DEFAULTS.ollama.model
@@ -133,7 +137,8 @@ export async function ask(state, { message, mode = 'mirror', includeJournal = fa
 
   try {
     const raw = await TRANSPORTS[provider]({
-      system, messages, settings: providerSettings, apiKey: getApiKey(state, provider), fetchImpl
+      system, messages, settings: providerSettings, apiKey: getApiKey(state, provider), fetchImpl,
+      payload, mode   // used by Atomic AI, whose server rebuilds the prompt from the payload
     });
     const cleaned = cleanReply(raw, mode, text);
     const redirect = cleaned.redirect || scope;
@@ -148,15 +153,17 @@ export async function ask(state, { message, mode = 'mirror', includeJournal = fa
     };
   } catch (err) {
     const reason = err instanceof AIError ? err.message : 'The AI provider failed unexpectedly.';
-    const configError = err instanceof AIError && err.kind === 'config';
+    const kind = err instanceof AIError ? err.kind : 'http';
+    // Nothing reached a model when the key is missing, the cap was hit, or there is no /api/chat here.
+    const nothingSent = ['config', 'limit', 'unavailable_here'].includes(kind);
     return {
       ...base,
       notice: 'unavailable',
       error: reason,
+      errorKind: kind,
       provider,
       model: providerSettings.model || null,
-      // A config error means nothing was sent; any other failure may have reached the provider.
-      sent: configError ? null : { provider, model: providerSettings.model || null, payload },
+      sent: nothingSent ? null : { provider, model: providerSettings.model || null, payload },
       ...offline()
     };
   }
@@ -166,6 +173,11 @@ export async function ask(state, { message, mode = 'mirror', includeJournal = fa
 export function noticeText(result, state) {
   if (result.notice === 'off') return 'AI reflection is off, so this is an offline reflection. You can connect local Ollama or an API key in Me > AI.';
   if (result.notice !== 'unavailable') return '';
+  if (result.provider === 'atomic') {
+    if (result.errorKind === 'limit') return `${result.error} Replies are offline reflections until tomorrow, or connect your own model in Me > AI.`;
+    if (result.errorKind === 'unavailable_here') return 'Atomic AI only runs on the deployed site (it needs the site\'s server). Showing an offline reflection instead. Locally, use Ollama or Off in Me > AI.';
+    return `Atomic AI did not answer. Showing an offline reflection instead. ${result.error || ''}`.trim();
+  }
   if (result.provider === 'ollama') {
     const endpoint = aiSettings(state).ollama.endpoint;
     return `Local model unreachable at ${endpoint}. Showing an offline reflection instead. ${result.error || ''}`.trim();

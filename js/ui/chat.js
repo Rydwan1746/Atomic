@@ -46,7 +46,9 @@ export function render(el) {
   const providerLine = h('p', { class: 'sub', style: 'font-size:13px' },
     settings.provider === 'none'
       ? ['AI reflection is off: replies are offline reflections. ', h('a', { href: '#/me?ai', class: 'ghost-link' }, 'Connect a model in Me →')]
-      : `Replies from ${PROVIDERS[settings.provider]}${settings[settings.provider]?.model ? ` · ${settings[settings.provider].model}` : ''}.`
+      : settings.provider === 'atomic'
+        ? ['Replies from Atomic AI (Google Gemini, through this site\'s server). ', h('a', { href: '#/me?ai', class: 'ghost-link' }, 'Privacy and other options →')]
+        : `Replies from ${PROVIDERS[settings.provider]}${settings[settings.provider]?.model ? ` · ${settings[settings.provider].model}` : ''}.`
   );
 
   // Gate for Future-Self mode (FR-18)

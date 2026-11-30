@@ -4,6 +4,7 @@
 // Requests go straight from the browser to the provider. There is no Atomic server in between.
 
 export const DEFAULTS = {
+  atomic: { endpoint: '/api/chat' },
   ollama: { endpoint: 'http://localhost:11434', model: 'llama3.2' },
   gemini: { model: 'gemini-2.5-flash' },
   anthropic: { model: 'claude-opus-5-5' },
@@ -11,6 +12,7 @@ export const DEFAULTS = {
 };
 
 export const PROVIDERS = {
+  atomic: 'Atomic AI (ready to use, powered by Google Gemini)',
   none: 'Off (offline reflection only)',
   ollama: 'Local Ollama (on this computer)',
   gemini: 'Google Gemini (your API key)',
@@ -23,7 +25,7 @@ const PROBE_TIMEOUT_MS = 4000;
 const MAX_OUTPUT_TOKENS = 400;
 
 export class AIError extends Error {
-  // kind: 'unreachable' | 'timeout' | 'http' | 'auth' | 'empty' | 'config' | 'refused'
+  // kind: 'unreachable' | 'timeout' | 'http' | 'auth' | 'empty' | 'config' | 'refused' | 'limit' | 'unavailable_here'
   constructor(kind, message, { provider = null, status = null } = {}) {
     super(message);
     this.name = 'AIError';
@@ -146,4 +148,48 @@ export async function openaiChat({ system, messages, settings = {}, apiKey, fetc
   return nonEmpty('OpenAI', json.choices?.[0]?.message?.content);
 }
 
-export const TRANSPORTS = { ollama: ollamaChat, gemini: geminiChat, anthropic: anthropicChat, openai: openaiChat };
+// --- Atomic AI (hosted) -------------------------------------------------------------
+// Sends the firewall payload and the conversation to this site's /api/chat function, which holds the
+// Gemini key, rebuilds the system prompt on the server and enforces daily caps (see api/_chat-core.js).
+export async function atomicChat({ messages, payload, mode, settings = {}, fetchImpl = globalThis.fetch }) {
+  const url = settings.endpoint || DEFAULTS.atomic.endpoint;
+  const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), GENERATION_TIMEOUT_MS) : null;
+  let resp;
+  try {
+    resp = await fetchImpl(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ mode, payload, messages })
+    });
+  } catch (err) {
+    if (err?.name === 'AbortError') throw new AIError('timeout', 'Atomic AI did not answer in time.', { provider: 'Atomic AI' });
+    throw new AIError('unreachable', 'Could not reach Atomic AI.', { provider: 'Atomic AI' });
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  let body = null;
+  try { body = await resp.json(); } catch { body = null; }
+  if (!resp.ok) {
+    const status = resp.status;
+    // A plain static server (python -m http.server, file hosts) has no /api/chat.
+    if (status === 404 || status === 405 || status === 501 || !body) {
+      throw new AIError('unavailable_here', 'Atomic AI only runs on the deployed site.', { provider: 'Atomic AI', status });
+    }
+    const kind = status === 429 ? 'limit' : status === 503 ? 'config' : 'http';
+    throw new AIError(kind, body.message || `Atomic AI returned ${status}.`, { provider: 'Atomic AI', status });
+  }
+  return nonEmpty('Atomic AI', body?.text);
+}
+
+// GET /api/chat: whether Atomic AI is set up on this deployment, and its limits.
+export async function atomicInfo(fetchImpl = globalThis.fetch) {
+  try {
+    const resp = await fetchImpl(DEFAULTS.atomic.endpoint, { method: 'GET' });
+    if (!resp.ok) return { available: false };
+    const info = await resp.json();
+    return { available: true, ...info };
+  } catch { return { available: false }; }
+}
+
+export const TRANSPORTS = { atomic: atomicChat, ollama: ollamaChat, gemini: geminiChat, anthropic: anthropicChat, openai: openaiChat };

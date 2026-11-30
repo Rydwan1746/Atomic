@@ -143,6 +143,8 @@ graph TD
 
   - **As built (2026-11-23):** the payload builder lives in `js/ai/firewall.js` (no separate `payload.js`) and all transports share `js/ai/adapters.js` (no `adapters/` folder). Provider `'byok'` is split into `'anthropic'` and `'openai'`. See addendum §5.4.
 
+  - **As built (2026-11-30):** the serverless proxy path is now in use for the review round as "Atomic AI" (`api/chat.js`, Gemini key in a Vercel environment variable, server-built prompts, daily caps). It is the default provider; local Ollama, bring-your-own-key and Off remain. See addendum §5.5.
+
 ### AD-6 — Full-State PBKDF2/AES-256-GCM Envelope with Ephemeral In-Memory Keys [ADOPTED]
 
 - **Binds:** `FR-26`, `js/core/crypto.js`, `js/core/storage.js`.

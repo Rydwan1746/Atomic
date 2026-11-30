@@ -15,6 +15,32 @@ Steps:
 
 Every push to `main` updates the production site. Vercel also builds a preview for each branch and pull request.
 
+### Turning on Atomic AI (the ready-to-use chat)
+
+Atomic AI is a small Vercel Function (`api/chat.js`) that holds your Google Gemini API key on the server, so visitors get AI replies with no setup. It is the default in Chat.
+
+1. **Get a key:** go to Google AI Studio (aistudio.google.com), sign in, and choose **Get API key > Create API key**. Copy it.
+2. **Add it to Vercel:** project > **Settings > Environment Variables**. Add `GEMINI_API_KEY` with the key as its value, for the **Production** environment (and Preview if you want it there too). Save.
+3. **Redeploy:** **Deployments**, open the latest one, **⋯ > Redeploy**. Environment variables only apply to new deployments.
+4. **Check:** open `https://<project>.vercel.app/api/chat` in the browser. It should show `"configured":true`. Then send a message in Chat.
+
+**Privacy and the free tier (please read).** On Gemini's free tier, Google may use the content it receives to improve its products, and people at Google may read it. On the paid tier it does not. For reviewers' journal and habit data, enabling billing is recommended on the Google Cloud project behind your key (in AI Studio, **Set up billing**), then adding the environment variable `GEMINI_PAID` = `true` so the app tells visitors the accurate version. At these caps the cost is small: each reply is a short prompt and a reply under about 400 tokens on `gemini-2.5-flash`. Check current prices on Google's pricing page. If you stay on the free tier, leave `GEMINI_PAID` unset: the app then warns visitors in Me > AI.
+
+**Daily caps:** 30 messages per visitor and 500 in total per day (UTC). Visitors are counted by a salted hash of their IP address, never the address itself. Without a store, each Vercel server instance counts on its own, so the caps are approximate. For exact caps, connect a free **Upstash Redis** store from the Vercel Marketplace (project > **Storage > Create Database > Upstash**); Vercel adds its `KV_REST_API_URL` and `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_*`) variables, which the function picks up after a redeploy. `/api/chat` then reports `"exactLimits":true`. Change the caps in `api/_chat-core.js` (`LIMITS`).
+
+**Optional variables:**
+
+| Variable | Purpose |
+|---|---|
+| `GEMINI_MODEL` | Model name. Default `gemini-2.5-flash`. |
+| `GEMINI_PAID` | `true` when the key's project has billing on; changes the privacy note. |
+| `RATE_SALT` | Any long random text, used to hash visitor IPs. Defaults to part of the key. |
+| `ALLOWED_ORIGINS` | Extra sites allowed to call the function, comma separated (for example a custom domain while testing). Requests from the site itself are always allowed. |
+
+**Cost control:** in Google Cloud you can also set a budget alert, so you hear about spending before it grows.
+
+**Locally:** `python3 -m http.server` cannot run the function, so Chat shows "Atomic AI only runs on the deployed site". To test it on your computer, install the Vercel CLI and run `vercel dev` in the project folder (it reads the environment variables after `vercel env pull`).
+
 For a review round:
 - **Share the production address only.** Preview addresses are usually behind a Vercel login (Settings > Deployment Protection), and each address keeps its own separate data, so a reviewer moving between addresses would see an empty app.
 - **Leave Vercel Analytics and Speed Insights off.** They add tracking scripts, which the PRD rules out (no tracking), and the security policy would block them.

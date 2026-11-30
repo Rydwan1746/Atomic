@@ -227,6 +227,17 @@ Where the implementation differs from or adds to §5.1 to §5.3:
 
 ---
 
+### 5.5 As-Built: Atomic AI, the hosted provider (2026-11-30)
+For the review round the owner chose a ready-to-use provider, so reviewers get AI replies without setup. This is the "serverless proxy injecting an app-level key" transition path named in AD-5.
+- **Server:** `api/chat.js` (Vercel Function) with the logic in `api/_chat-core.js`. The Gemini key is the `GEMINI_API_KEY` environment variable and never reaches the browser.
+- **Request:** the browser sends `{ mode, payload, messages }` (the firewall payload and up to 6 earlier same-mode turns plus the new message). The server rebuilds the system prompt from the payload with the same `prompts.js`, keeps only the context fields of that mode (the Mirror never receives the Alter Ego even if sent), caps message length (2,000 characters) and payload size (24 KB), and calls Gemini. Reply cleaning stays in the browser.
+- **Abuse limits:** requests must come from the site itself (or `ALLOWED_ORIGINS`); 30 messages per visitor and 500 in total per UTC day. Visitors are a salted SHA-256 of the IP. Counters use Upstash Redis when connected, else memory per instance (approximate).
+- **Default:** Atomic AI is the default provider until the user picks one in Me > AI (`settings.ai.chosen`). Older states whose provider was the old default `none` move to Atomic AI.
+- **Failure handling:** a reached cap, a missing key, or no `/api/chat` (plain static server) gives an offline reflection with a specific notice; nothing is logged as sent in those cases.
+- **Privacy:** Atomic stores nothing on the server. The app states that messages go through the site's server to Google, and, unless `GEMINI_PAID=true`, that Google may use free-tier content to improve its products.
+
+---
+
 ## 6. Physical Notebook Journal Specifications (`journal.js`, `style.css`)
 
 ### 6.1 Ruled Line Rendering & Typography Sync

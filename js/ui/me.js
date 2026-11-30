@@ -262,7 +262,7 @@ export function render(el) {
 
   const privacyCard = h('section', { class: 'card' },
     h('div', { class: 'pill' }, 'Privacy'),
-    h('p', { class: 'sub' }, 'Everything stays on this device. Atomic has no server and no account.'),
+    h('p', { class: 'sub' }, 'Your habits, journal and settings are stored only on this device, and there is no account. The only thing that leaves it is what Chat sends to the AI provider you choose in Me > AI, shown in the privacy chip before you send.'),
     ...protectionSection(redraw).map((x, i) => (i === 0 ? h('strong', {}, 'Passphrase protection') : x))
   );
 

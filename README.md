@@ -34,7 +34,7 @@ Every functional requirement in the PRD (FR-1 to FR-26) is built. The notes belo
 - **Recurring journal themes (FR-16).**
 - **Weekly review (FR-17):** opens every Sunday at 18:00, needs 3 days of check-ins, four steps, saved to the Journal, once per week.
 - **Alter Ego (FR-18), offline scenario simulator (FR-19), WOOP plans (FR-20).**
-- **AI reflection (FR-21 to FR-23):** see [AI reflection](#ai-reflection).
+- **AI reflection (FR-21 to FR-23):** see [AI reflection](#ai-reflection). Includes **Atomic AI**, a ready-to-use hosted provider (a Vercel Function holding the site's Gemini key, with daily caps).
 - **Calendar export (FR-24):** one daily event per habit with an intention time, in your time zone, 10 minutes long, with an on-time alarm.
 - **In-tab reminders (FR-25):** per habit, at the intention time, only while Atomic is open in a tab.
 - **Passphrase protection (FR-26):** optional; encrypts everything stored on the device and asks for the passphrase when Atomic opens. There is no recovery if the passphrase is lost.
@@ -59,15 +59,18 @@ Chat has two modes with separate jobs:
 
 ### Providers
 
-Pick one in **Me > AI**. The default is **Off**.
+Pick one in **Me > AI**. The default is **Atomic AI**, so Chat works with no setup on the deployed site.
 
 | Provider | Where requests go | Key |
 |---|---|---|
+| Atomic AI (default) | This site's `/api/chat` function, which forwards to Google Gemini with the site owner's key. Atomic stores nothing. 30 messages per person per day, 500 in total. Only on the deployed site. | None (site owner's) |
 | Off | Nowhere. Chat gives offline reflections built from your own data. | None |
 | Local Ollama | `http://localhost:11434` on your computer. Nothing leaves the device. | None |
 | Google Gemini | `generativelanguage.googleapis.com`, straight from the browser | Yours |
 | Anthropic Claude | `api.anthropic.com`, straight from the browser | Yours |
 | OpenAI | `api.openai.com`, straight from the browser | Yours |
+
+On a plain static server (such as `python3 -m http.server`), Atomic AI is not available because there is no `/api/chat`; Chat says so and gives offline reflections. Use `vercel dev` to run the function locally, or pick Local Ollama or Off.
 
 API keys are kept in memory for the open tab unless you tick "Remember keys on this device". If any provider fails (Ollama not running, bad key, timeout), Chat shows a short notice and answers with an offline reflection instead. Nothing breaks and your message is kept.
 
@@ -102,13 +105,14 @@ The privacy chip above the chat shows exactly what the next message will send. *
     js/core/              storage.js (only file that touches localStorage), dates.js, ids.js, crypto.js
     js/domain/            pure logic: habits, streaks, missed days, journal, insights, weekly-review,
                           scorecard, alter-ego, woop, reminders
+    api/                  chat.js (Vercel Function for Atomic AI), _chat-core.js (validation, caps, Gemini call)
     js/ai/                index.js (pipeline), firewall.js (payloads), prompts.js, guardrails.js,
                           adapters.js (Ollama, Gemini, Anthropic, OpenAI transports)
     js/data/              prompts.js (journal prompt bank)
     js/ui/                one file per screen, plus components.js, theme.js, ai-settings.js and protection.js
     tests/                node:test suites for core, domain and ai
 
-Rules: `core/`, `domain/` and `ai/` contain no DOM code. Only `storage.js` reads or writes `localStorage`. Only `js/ai/adapters.js` makes network requests.
+Rules: `core/`, `domain/` and `ai/` contain no DOM code. Only `storage.js` reads or writes `localStorage`. Only `js/ai/adapters.js` makes network requests from the browser. `api/` runs on the server and is the only code that sees the Gemini key.
 
 ## Your data
 

@@ -10,7 +10,7 @@ const fresh = () => ({
   schemaVersion: 2, habits: [], events: [], journal: [], scorecard: [], alterEgo: null,
   woop: [], reviews: [], chatHistory: [], aiLog: [],
   settings: { theme: 'auto', warmTint: false, weekStart: 'sunday', nudgeDismissed: {},
-    lastBackupAt: null, encryptionEnabled: false, ai: { provider: 'none' } }
+    lastBackupAt: null, encryptionEnabled: false, ai: {} }
 });
 let mem = null;
 export let error = null;

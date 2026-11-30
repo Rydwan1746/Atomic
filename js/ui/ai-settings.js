@@ -2,10 +2,11 @@
 import * as S from '../core/storage.js';
 import { h, announce } from './components.js';
 import { aiSettings, setApiKey, getApiKey, needsKey, PROVIDERS, DEFAULTS } from '../ai/index.js';
-import { listOllamaModels } from '../ai/adapters.js';
+import { listOllamaModels, atomicInfo } from '../ai/adapters.js';
 
 let ollamaStatus = null;      // { ok, text }
 let ollamaModels = [];
+let atomicStatus = null;      // result of GET /api/chat, fetched once per page load
 
 function persist(st, next) {
   const { keys = {}, ...rest } = next;
@@ -20,10 +21,27 @@ export function aiSettingsCard(st, redraw) {
   const p = cfg.provider;
 
   const providerSelect = h('label', {}, 'Provider',
-    h('select', { onchange: e => { ollamaStatus = null; update({ provider: e.target.value }); } },
+    h('select', { onchange: e => { ollamaStatus = null; update({ provider: e.target.value, chosen: true }); } },
       Object.entries(PROVIDERS).map(([k, label]) => h('option', { value: k, selected: k === p }, label))));
 
   const fields = [];
+
+  if (p === 'atomic') {
+    const status = h('p', { class: 'sub', role: 'status' }, 'Checking Atomic AI…');
+    const describe = info => {
+      if (!info.available) return 'Atomic AI is not available at this address (it needs the deployed site\'s server). Chat will give offline reflections here; Local Ollama or Off work everywhere.';
+      if (!info.configured) return 'Atomic AI is not switched on for this site yet: the site owner needs to add a Gemini API key.';
+      return `Ready. Up to ${info.limits.perVisitor} messages per person per day.`;
+    };
+    const privacy = info => !info.available || !info.configured ? '' : info.paidTier
+      ? 'What Chat sends (the summary shown in the privacy chip) goes through this site\'s server to Google Gemini. Atomic stores none of it, and on the paid Gemini plan Google does not use it to improve its products.'
+      : 'What Chat sends (the summary shown in the privacy chip) goes through this site\'s server to Google Gemini. Atomic stores none of it, but this site uses Gemini\'s free tier, where Google may use what it receives to improve its products and people at Google may read it. Leave journal text unticked, or choose Off or Local Ollama, if that matters to you.';
+    const privacyLine = h('p', { class: 'sub' });
+    const fill = info => { status.textContent = describe(info); privacyLine.textContent = privacy(info); };
+    if (atomicStatus) fill(atomicStatus);
+    else atomicInfo().then(info => { atomicStatus = info; fill(info); });
+    fields.push(status, privacyLine);
+  }
 
   if (p === 'ollama') {
     const modelInput = h('input', {

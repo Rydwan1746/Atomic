@@ -275,7 +275,7 @@ Users can activate passphrase protection in Me > Privacy and Data.
 ---
 
 ### Implementation Status (as of 2026-11-26)
-All functional requirements FR-1 to FR-26 are implemented. Where the code differs from or adds to this text, see the "As-Built Notes" in `addendum.md` (§5.4 for the AI layer, §6.2 for the notebook journal, §7 for the rest). The repository `README.md` keeps the current per-requirement status.
+All functional requirements FR-1 to FR-26 are implemented. Where the code differs from or adds to this text, see the "As-Built Notes" in `addendum.md` (§5.4 for the AI layer, §5.5 for the hosted Atomic AI provider, §6.2 for the notebook journal, §7 for the rest). The repository `README.md` keeps the current per-requirement status.
 
 ---
 
