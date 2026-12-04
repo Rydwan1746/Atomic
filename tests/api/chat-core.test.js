@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { validate, originAllowed, enforceLimits, memoryCounter, redisCounter, visitorId, handleChat, handleInfo, HttpError, LIMITS } from '../../api/_chat-core.js';
+import { validate, originAllowed, enforceLimits, memoryCounter, redisCounter, visitorId, handleChat, handleInfo, handleCheck, callGemini, modelCandidates, HttpError, LIMITS } from '../../api/_chat-core.js';
 import { buildSafePayload } from '../../js/ai/firewall.js';
 
 const state = {
@@ -94,9 +94,78 @@ describe('Atomic AI server: requests', () => {
 
   it('describes itself without secrets', () => {
     const info = handleInfo({ ...env, GEMINI_PAID: 'true' });
-    assert.deepEqual(Object.keys(info).sort(), ['configured', 'exactLimits', 'limits', 'model', 'paidTier']);
+    assert.deepEqual(Object.keys(info).sort(), ['configured', 'exactLimits', 'limits', 'models', 'paidTier']);
     assert.equal(info.paidTier, true);
     assert.equal(JSON.stringify(info).includes(env.GEMINI_API_KEY), false);
     assert.equal(handleInfo({}).configured, false);
+  });
+});
+
+describe('Atomic AI server: Gemini errors and model fallback', () => {
+  const quiet = { error: () => {} };
+  // Answers like Google: per-model status and error text.
+  const google = (byModel, calls = []) => async (url, init) => {
+    const model = decodeURIComponent(url.split('/models/')[1].split(':')[0]);
+    calls.push({ model, body: JSON.parse(init.body) });
+    const r = byModel[model] || byModel['*'];
+    if (r.ok) return { ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ text: r.text }] } }] }) };
+    return { ok: false, status: r.status, json: async () => ({ error: { code: r.status, message: r.message } }) };
+  };
+
+  it('tries the chosen model, then the default, then the latest alias', () => {
+    assert.deepEqual(modelCandidates({}), ['gemini-2.5-flash-lite', 'gemini-flash-latest']);
+    assert.deepEqual(modelCandidates({ GEMINI_MODEL: 'gemini-2.5-flash' }), ['gemini-2.5-flash', 'gemini-2.5-flash-lite', 'gemini-flash-latest']);
+  });
+
+  it('moves past a retired model', async () => {
+    const calls = [];
+    const fetchImpl = google({
+      'gemini-2.5-flash': { status: 404, message: 'models/gemini-2.5-flash is not found for API version v1beta' },
+      '*': { ok: true, text: 'Hello from lite.' }
+    }, calls);
+    const out = await callGemini({ ...env, GEMINI_MODEL: 'gemini-2.5-flash' }, 'S', [{ role: 'user', content: 'hi' }], fetchImpl, quiet);
+    assert.equal(out.model, 'gemini-2.5-flash-lite');
+    assert.equal(out.text, 'Hello from lite.');
+    assert.deepEqual(calls.map(c => c.model), ['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
+  });
+
+  it('only sends a zero thinking budget to 2.5 models', async () => {
+    const calls = [];
+    const fetchImpl = google({ 'gemini-2.5-flash-lite': { status: 404, message: 'not found' }, '*': { ok: true, text: 'ok' } }, calls);
+    await callGemini(env, 'S', [{ role: 'user', content: 'hi' }], fetchImpl, quiet);
+    assert.deepEqual(calls[0].body.generationConfig.thinkingConfig, { thinkingBudget: 0 });
+    assert.equal('thinkingConfig' in calls[1].body.generationConfig, false);
+  });
+
+  it('names a rejected key (Google sends it as HTTP 400) and does not retry other models', async () => {
+    const calls = [];
+    const fetchImpl = google({ '*': { status: 400, message: 'API key not valid. Please pass a valid API key.' } }, calls);
+    await assert.rejects(callGemini(env, 'S', [{ role: 'user', content: 'hi' }], fetchImpl, quiet), e => e.code === 'upstream_auth' && /rejected/.test(e.message));
+    assert.equal(calls.length, 1);
+  });
+
+  it('names a quota limit', async () => {
+    const fetchImpl = google({ '*': { status: 429, message: 'Resource has been exhausted (e.g. check quota).' } });
+    await assert.rejects(callGemini(env, 'S', [{ role: 'user', content: 'hi' }], fetchImpl, quiet), e => e.code === 'upstream_quota');
+  });
+
+  it('logs Google\'s own error text for the owner but keeps it from visitors', async () => {
+    const lines = [];
+    const fetchImpl = google({ '*': { status: 400, message: 'API key not valid. Please pass a valid API key.' } });
+    await assert.rejects(handleChat(req({ fetchImpl })), e => !/Please pass a valid/.test(e.message));
+    await assert.rejects(callGemini(env, 'S', [{ role: 'user', content: 'hi' }], fetchImpl, { error: l => lines.push(l) }));
+    assert.match(lines[0], /API key not valid/);
+    assert.equal(lines[0].includes(env.GEMINI_API_KEY), false);
+  });
+
+  it('self-test reports the working model, or the exact problem', async () => {
+    const ok = await handleCheck({ env, ip: '9.9.9.9', incr: memoryCounter(), fetchImpl: google({ '*': { ok: true, text: 'ready' } }), log: quiet });
+    assert.equal(ok.ok, true);
+    assert.equal(ok.model, 'gemini-2.5-flash-lite');
+    const bad = await handleCheck({ env, ip: '9.9.9.9', incr: memoryCounter(), fetchImpl: google({ '*': { status: 400, message: 'API key not valid.' } }), log: quiet });
+    assert.equal(bad.ok, false);
+    assert.equal(bad.code, 'upstream_auth');
+    const none = await handleCheck({ env: {}, ip: '9.9.9.9', incr: memoryCounter() });
+    assert.match(none.problem, /GEMINI_API_KEY is not set/);
   });
 });

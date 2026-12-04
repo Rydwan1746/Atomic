@@ -176,6 +176,7 @@ export function noticeText(result, state) {
   if (result.provider === 'atomic') {
     if (result.errorKind === 'limit') return `${result.error} Replies are offline reflections until tomorrow, or connect your own model in Me > AI.`;
     if (result.errorKind === 'unavailable_here') return 'Atomic AI only runs on the deployed site (it needs the site\'s server). Showing an offline reflection instead. Locally, use Ollama or Off in Me > AI.';
+    if (result.errorKind === 'config' && result.error) return `${result.error} Showing an offline reflection instead.`;
     return `Atomic AI did not answer. Showing an offline reflection instead. ${result.error || ''}`.trim();
   }
   if (result.provider === 'ollama') {

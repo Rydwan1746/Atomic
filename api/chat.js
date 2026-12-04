@@ -1,23 +1,29 @@
 // Vercel Function: POST /api/chat. The logic lives in _chat-core.js (tested in tests/api/).
-import { handleChat, handleInfo, HttpError, memoryCounter, counterFromEnv } from './_chat-core.js';
+import { handleChat, handleInfo, handleCheck, HttpError, memoryCounter, counterFromEnv } from './_chat-core.js';
 
 const fallbackCounter = memoryCounter();   // used when no Upstash Redis store is connected
 
 export default async function handler(req, res) {
   res.setHeader('Cache-Control', 'no-store');
-  if (req.method === 'GET') return res.status(200).json(handleInfo(process.env));
+  const forwardedIp = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim() || req.headers['x-real-ip'] || req.socket?.remoteAddress;
+  const incr = counterFromEnv(process.env) || fallbackCounter;
+  if (req.method === 'GET') {
+    const check = String(req.url || '').includes('check=1');
+    if (!check) return res.status(200).json(handleInfo(process.env));
+    try { return res.status(200).json(await handleCheck({ env: process.env, ip: forwardedIp, incr })); }
+    catch (err) { return res.status(err.status || 500).json({ ok: false, code: err.code, problem: err.message }); }
+  }
   try {
     let body = req.body;
     if (typeof body === 'string') { try { body = JSON.parse(body); } catch { body = null; } }
-    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',')[0].trim();
     const result = await handleChat({
       method: req.method,
       origin: req.headers.origin,
       host: req.headers['x-forwarded-host'] || req.headers.host,
-      ip: forwarded || req.headers['x-real-ip'] || req.socket?.remoteAddress,
+      ip: forwardedIp,
       body,
       env: process.env,
-      incr: counterFromEnv(process.env) || fallbackCounter
+      incr
     });
     res.status(200).json(result);
   } catch (err) {

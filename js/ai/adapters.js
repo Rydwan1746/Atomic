@@ -6,7 +6,8 @@
 export const DEFAULTS = {
   atomic: { endpoint: '/api/chat' },
   ollama: { endpoint: 'http://localhost:11434', model: 'llama3.2' },
-  gemini: { model: 'gemini-2.5-flash' },
+  // gemini-2.5-flash was shut down on 2026-12-01; flash-lite remains. 'gemini-flash-latest' is Google's moving alias.
+  gemini: { model: 'gemini-2.5-flash-lite', fallback: 'gemini-flash-latest' },
   anthropic: { model: 'claude-opus-5-5' },
   openai: { model: 'gpt-4.1-mini' }
 };
@@ -26,6 +27,7 @@ const MAX_OUTPUT_TOKENS = 400;
 
 export class AIError extends Error {
   // kind: 'unreachable' | 'timeout' | 'http' | 'auth' | 'empty' | 'config' | 'refused' | 'limit' | 'unavailable_here'
+  //       | 'model' (model retired or unknown) | 'quota' (provider rate limit or quota)
   constructor(kind, message, { provider = null, status = null } = {}) {
     super(message);
     this.name = 'AIError';
@@ -90,20 +92,44 @@ export async function listOllamaModels(endpoint, fetchImpl) {
 export async function geminiChat({ system, messages, settings = {}, apiKey, fetchImpl }) {
   if (!apiKey) throw new AIError('config', 'Add a Gemini API key in Me > AI.', { provider: 'Gemini' });
   const model = settings.model || DEFAULTS.gemini.model;
-  const generationConfig = { maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: 0.6 };
-  // 2.5-series models spend output tokens on hidden thinking unless told not to.
-  if (/2\.5-flash/.test(model)) generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  const json = await request('Gemini', `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
-    body: JSON.stringify({
-      systemInstruction: { parts: [{ text: system }] },
-      contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
-      generationConfig
-    })
-  }, GENERATION_TIMEOUT_MS, fetchImpl);
+  // 2.5-series models accept a zero thinking budget. Newer models think by default and may reject that
+  // setting, so they get no thinking config and more room, so hidden thinking cannot use up the reply.
+  const generationConfig = /^gemini-2\.5-/.test(model)
+    ? { maxOutputTokens: MAX_OUTPUT_TOKENS, temperature: 0.6, thinkingConfig: { thinkingBudget: 0 } }
+    : { maxOutputTokens: 2048, temperature: 0.6 };
+  let json;
+  try {
+    json = await request('Gemini', `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: system }] },
+        contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+        generationConfig
+      })
+    }, GENERATION_TIMEOUT_MS, fetchImpl);
+  } catch (err) {
+    throw classifyGeminiError(err, model);
+  }
   const parts = json.candidates?.[0]?.content?.parts || [];
   return nonEmpty('Gemini', parts.map(p => p.text || '').join(''));
+}
+
+// Google reports a bad key as HTTP 400, a retired model as 404, and quota as 429. Name them precisely.
+export function classifyGeminiError(err, model) {
+  if (!(err instanceof AIError) || (err.kind !== 'http' && err.kind !== 'auth')) return err;
+  const msg = err.message || '';
+  const opts = { provider: 'Gemini', status: err.status };
+  if (/API key not valid|API_KEY_INVALID|API key expired|PERMISSION_DENIED|unregistered callers/i.test(msg) || err.kind === 'auth') {
+    return new AIError('auth', `Google rejected the Gemini API key. ${msg}`, opts);
+  }
+  if (err.status === 404 || /not found|is not supported|no longer available|has been (deprecated|shut down|retired)/i.test(msg)) {
+    return new AIError('model', `The Gemini model "${model}" is not available. ${msg}`, opts);
+  }
+  if (err.status === 429 || /RESOURCE_EXHAUSTED|quota|rate limit/i.test(msg)) {
+    return new AIError('quota', `Gemini quota or rate limit reached. ${msg}`, opts);
+  }
+  return err;
 }
 
 // --- Anthropic (bring your own key) -----------------------------------------

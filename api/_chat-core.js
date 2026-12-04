@@ -11,7 +11,7 @@
 // Files in api/ that start with an underscore are not exposed as routes by Vercel.
 import { createHash } from 'node:crypto';
 import { buildSystemPrompt } from '../js/ai/prompts.js';
-import { geminiChat, AIError } from '../js/ai/adapters.js';
+import { geminiChat, AIError, DEFAULTS } from '../js/ai/adapters.js';
 
 export const LIMITS = { perVisitor: 30, total: 500 };
 const MAX_MESSAGE_CHARS = 2000;
@@ -117,18 +117,51 @@ export async function handleChat({ method, origin, host, ip, body, env, incr, fe
   if (!env.GEMINI_API_KEY) throw new HttpError(503, 'not_configured', 'Atomic AI is not set up on this deployment yet.');
   const req = validate(body);
   const quota = await enforceLimits(incr, visitorId(ip, env.RATE_SALT || env.GEMINI_API_KEY.slice(-12)), now);
+  const { text, model } = await callGemini(env, buildSystemPrompt(req.mode, req.payload), req.messages, fetchImpl);
+  return { text, model, remaining: quota.remaining };
+}
+
+// Models to try, in order: the owner's choice, the default, then Google's moving alias.
+export function modelCandidates(env) {
+  return [...new Set([env.GEMINI_MODEL, DEFAULTS.gemini.model, DEFAULTS.gemini.fallback].filter(Boolean))];
+}
+
+// Calls Gemini, moving to the next model only when the current one is retired or unknown.
+// Logs Google's own error text for the site owner (Vercel > Logs); visitors get a short, safe message.
+export async function callGemini(env, system, messages, fetchImpl, log = console) {
+  let last;
+  for (const model of modelCandidates(env)) {
+    try {
+      const text = await geminiChat({ system, messages, settings: { model }, apiKey: env.GEMINI_API_KEY, fetchImpl });
+      return { text, model };
+    } catch (err) {
+      last = err;
+      log.error?.(`[atomic-ai] Gemini ${model} failed: ${err.kind || 'error'} ${err.status || ''} ${err.message}`);
+      if (!(err instanceof AIError) || err.kind !== 'model') break;
+    }
+  }
+  throw toHttpError(last);
+}
+
+export function toHttpError(err) {
+  const kind = err instanceof AIError ? err.kind : 'error';
+  if (kind === 'auth' || kind === 'config') return new HttpError(503, 'upstream_auth', 'Atomic AI is not working right now: Google rejected the site\'s API key. The site owner needs to check it.');
+  if (kind === 'model') return new HttpError(503, 'upstream_model', 'Atomic AI is not working right now: the Gemini model it uses is no longer available. The site owner needs to set GEMINI_MODEL.');
+  if (kind === 'quota') return new HttpError(503, 'upstream_quota', 'Atomic AI has reached Google\'s usage limit for now. Please try again later.');
+  if (kind === 'timeout') return new HttpError(504, 'upstream_timeout', 'The AI service took too long to answer. Please try again.');
+  return new HttpError(502, 'upstream', 'The AI service did not answer. Please try again in a moment.');
+}
+
+// GET /api/chat?check=1: one tiny test call so the site owner can see what is wrong.
+// Counts against the visitor's daily cap like a message, so it cannot be used to run up costs.
+export async function handleCheck({ env, ip, incr, fetchImpl, log = console }) {
+  if (!env.GEMINI_API_KEY) return { ok: false, problem: 'GEMINI_API_KEY is not set for this deployment. Add it in Vercel > Settings > Environment Variables, then redeploy.' };
+  await enforceLimits(incr, visitorId(ip, env.RATE_SALT || env.GEMINI_API_KEY.slice(-12)));
   try {
-    const text = await geminiChat({
-      system: buildSystemPrompt(req.mode, req.payload),
-      messages: req.messages,
-      settings: { model: env.GEMINI_MODEL || 'gemini-2.5-flash' },
-      apiKey: env.GEMINI_API_KEY,
-      fetchImpl
-    });
-    return { text, remaining: quota.remaining };
+    const { model } = await callGemini(env, 'Reply with the single word: ready.', [{ role: 'user', content: 'Status check.' }], fetchImpl, log);
+    return { ok: true, model, message: `Gemini answered using ${model}. Atomic AI is working.` };
   } catch (err) {
-    if (err instanceof AIError && (err.kind === 'auth' || err.kind === 'config')) throw new HttpError(503, 'not_configured', 'Atomic AI is misconfigured on the server.');
-    throw new HttpError(502, 'upstream', 'The AI service did not answer. Please try again in a moment.');
+    return { ok: false, code: err.code, problem: err.message, tried: modelCandidates(env) };
   }
 }
 
@@ -145,7 +178,7 @@ export function counterFromEnv(env, fetchImpl) {
 export function handleInfo(env) {
   return {
     configured: Boolean(env.GEMINI_API_KEY),
-    model: env.GEMINI_MODEL || 'gemini-2.5-flash',
+    models: modelCandidates(env),
     limits: LIMITS,
     paidTier: env.GEMINI_PAID === 'true',
     exactLimits: Boolean(counterFromEnv(env))

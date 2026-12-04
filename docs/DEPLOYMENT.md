@@ -22,7 +22,7 @@ Atomic AI is a small Vercel Function (`api/chat.js`) that holds your Google Gemi
 1. **Get a key:** go to Google AI Studio (aistudio.google.com), sign in, and choose **Get API key > Create API key**. Copy it.
 2. **Add it to Vercel:** project > **Settings > Environment Variables**. Add `GEMINI_API_KEY` with the key as its value, for the **Production** environment (and Preview if you want it there too). Save.
 3. **Redeploy:** **Deployments**, open the latest one, **⋯ > Redeploy**. Environment variables only apply to new deployments.
-4. **Check:** open `https://<project>.vercel.app/api/chat` in the browser. It should show `"configured":true`. Then send a message in Chat.
+4. **Check:** open `https://<project>.vercel.app/api/chat?check=1` in the browser. It makes one tiny test call and shows either `"ok":true` with the model that answered, or the exact problem. Then send a message in Chat.
 
 **Privacy and the free tier (please read).** On Gemini's free tier, Google may use the content it receives to improve its products, and people at Google may read it. On the paid tier it does not. For reviewers' journal and habit data, enabling billing is recommended on the Google Cloud project behind your key (in AI Studio, **Set up billing**), then adding the environment variable `GEMINI_PAID` = `true` so the app tells visitors the accurate version. At these caps the cost is small: each reply is a short prompt and a reply under about 400 tokens on `gemini-2.5-flash`. Check current prices on Google's pricing page. If you stay on the free tier, leave `GEMINI_PAID` unset: the app then warns visitors in Me > AI.
 
@@ -32,12 +32,23 @@ Atomic AI is a small Vercel Function (`api/chat.js`) that holds your Google Gemi
 
 | Variable | Purpose |
 |---|---|
-| `GEMINI_MODEL` | Model name. Default `gemini-2.5-flash`. |
+| `GEMINI_MODEL` | Model to try first. Default `gemini-2.5-flash-lite`; if a model is retired, the function moves on to the default and then to `gemini-flash-latest` (Google's alias for the current Flash model). |
 | `GEMINI_PAID` | `true` when the key's project has billing on; changes the privacy note. |
 | `RATE_SALT` | Any long random text, used to hash visitor IPs. Defaults to part of the key. |
 | `ALLOWED_ORIGINS` | Extra sites allowed to call the function, comma separated (for example a custom domain while testing). Requests from the site itself are always allowed. |
 
 **Cost control:** in Google Cloud you can also set a budget alert, so you hear about spending before it grows.
+
+**If Chat says Atomic AI is not working**, open `/api/chat?check=1` first. Then:
+
+| What it says | What to do |
+|---|---|
+| `GEMINI_API_KEY is not set` | Add the variable for **Production**, then redeploy. |
+| `Google rejected the site's API key` (`upstream_auth`) | Copy the key again from AI Studio (no spaces before or after), replace the variable, redeploy. Check that the key's Google Cloud project has the Generative Language API enabled. |
+| `model ... no longer available` (`upstream_model`) | Google retired the model. Set `GEMINI_MODEL` to a current one (Google's models page lists them), or remove the variable to use the defaults, then redeploy. |
+| `usage limit` (`upstream_quota`) | Google's own limit for your key. Wait, or enable billing for higher limits. |
+
+For Google's full error text, open the project in Vercel, go to **Logs**, and filter for `atomic-ai`. The key itself is never logged.
 
 **Locally:** `python3 -m http.server` cannot run the function, so Chat shows "Atomic AI only runs on the deployed site". To test it on your computer, install the Vercel CLI and run `vercel dev` in the project folder (it reads the environment variables after `vercel env pull`).
 
