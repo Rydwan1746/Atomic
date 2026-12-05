@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://localhost:* http://127.0.0.1:* https://generativelanguage.googleapis.com https://api.anthropic.com https://api.openai.com; object-src 'none'; base-uri 'self'; form-action 'self'">
+<title>Atomic: a guide for reviewers</title>
+<meta name="description" content="How to try Atomic, the habit tracker that helps you notice who you are becoming, and what feedback to send.">
+<style>
+/* VOICE everyday: a personal invitation to try a habit app, warm and calm
+   IDEA a page from Atomic itself: its paper, its serif voice, its vote grid
+   PICTURE three habits' last 21 days as a vote grid that fills into ribbons, with this week's tally
+   COLOUR paper ground, ink, Atomic amber leading, slate mirror blue supporting, category greens
+   TYPE Georgia (Atomic's voice) + system sans, as in the app
+   LAYOUT laptop: title and invitation left, vote grid right; phone: title, grid, link */
+:root{color-scheme:light dark;--bg:light-dark(#FAF8F5,#151A24);--card:light-dark(#FFFFFF,#1D2431);--raised:light-dark(#F3EFE8,#252D3C);--ink:light-dark(#1F2937,#E9E6DF);--soft:light-dark(#5B6372,#A7AEBD);--line:light-dark(#E8E4DD,#2E3748);--amber:light-dark(#B7791F,#E0A94F);--slate:light-dark(#4A6A8A,#86A8CE);--empty:light-dark(#ECE7DE,#2A3243);--health:light-dark(#4F8A5B,#6FA77C);--learn:light-dark(#3B6EA5,#7FA1CC);--mind:light-dark(#C7893F,#D4A15C);--rule:light-dark(rgba(180,150,120,.32),rgba(255,255,255,.09))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;-webkit-font-smoothing:antialiased;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,60px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.wrap{max-width:1120px;margin:0 auto}
+.voice{font-family:Georgia,"Iowan Old Style","Palatino Linotype",serif}
+h1{font:600 clamp(40px,6vw,60px)/1.05 Georgia,"Iowan Old Style","Palatino Linotype",serif;letter-spacing:-.02em;margin:0 0 14px}
+h2{font:600 clamp(26px,3vw,32px)/1.15 Georgia,"Iowan Old Style","Palatino Linotype",serif;letter-spacing:-.01em;margin:0 0 14px}
+h3{font:600 17px/1.3 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;margin:0 0 6px}
+p{margin:0 0 12px}
+.lede{font:400 clamp(19px,2vw,22px)/1.45 Georgia,"Iowan Old Style","Palatino Linotype",serif;color:var(--ink);max-width:34ch}
+.sub{color:var(--soft)}
+.hero{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;align-items:center}
+@media(min-width:880px){.hero{grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:48px}}
+.cta{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:20px}
+.link{display:inline-flex;align-items:center;min-height:48px;padding:0 20px;border-radius:10px;background:var(--amber);color:light-dark(#fff,#151A24);font-weight:600;text-decoration:none;overflow-wrap:anywhere}
+.note{font-size:13px;color:var(--soft)}
+.grid{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px 20px}
+.greet{font:400 clamp(22px,2.4vw,28px)/1.25 Georgia,"Iowan Old Style","Palatino Linotype",serif;margin:0 0 4px}
+.greet i{color:var(--amber)}
+.row{display:grid;grid-template-columns:minmax(7.5em,auto) minmax(0,1fr);gap:12px;align-items:center;margin-top:16px}
+.who{font:italic 400 17px/1.2 Georgia,"Iowan Old Style","Palatino Linotype",serif}
+.who small{display:block;font:500 12px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-style:normal;color:var(--soft)}
+@media(max-width:560px){.row{grid-template-columns:minmax(0,1fr);gap:6px}.who small{display:inline;margin-left:8px}}
+.cells{display:grid;grid-template-columns:repeat(21,minmax(0,1fr));gap:3px}
+.cells span{aspect-ratio:1;border-radius:3px;background:var(--empty)}
+.cells span.on{background:var(--c)}
+.cells span.min{background:var(--c);opacity:.55}
+.cells span.today{outline:2px solid var(--amber);outline-offset:1px}
+.legend{display:flex;flex-wrap:wrap;gap:16px;margin-top:16px;font-size:13px;color:var(--soft)}
+.legend b{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px}
+.two{display:grid;grid-template-columns:minmax(0,1fr);gap:32px}
+@media(min-width:880px){.two{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:56px}}
+.ruled{font:400 18px/32px Georgia,"Iowan Old Style","Palatino Linotype",serif;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent 26px,var(--rule) 26px,var(--rule) 27px,transparent 27px,transparent 32px);padding:4px 0}
+.ruled p{margin:0 0 32px}
+.ruled p:last-child{margin:0}
+.ghost{display:inline-flex;align-items:center;min-height:48px;padding:0 16px;border-radius:10px;border:1px solid var(--line);color:var(--ink);font-weight:600;text-decoration:none}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s;display:grid;gap:12px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;align-items:start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.steps li::before{content:counter(s);display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--raised);font:600 15px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--amber)}
+.steps p{margin:0;color:var(--soft);font-size:15px}
+.tint{background:var(--raised)}
+.feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15em),1fr));gap:16px}
+.feat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:18px}
+.feat p{margin:0;font-size:15px;color:var(--soft)}
+.modes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16em),1fr));gap:16px;margin-top:18px}
+.mode{border-radius:12px;padding:16px 18px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--c)}
+.mode q{display:block;font:italic 400 17px/1.45 Georgia,"Iowan Old Style","Palatino Linotype",serif;margin-top:6px;quotes:none}
+.mode small{display:block;margin-top:8px;font-size:13px;color:var(--soft)}
+ul.plain{margin:0;padding-left:20px}
+ul.plain li{margin-bottom:8px}
+.qs{counter-reset:q;list-style:none;margin:0;padding:0}
+.qs li{counter-increment:q;padding:14px 0;border-top:1px solid var(--line);display:grid;grid-template-columns:28px minmax(0,1fr);gap:8px;font:400 18px/1.4 Georgia,"Iowan Old Style","Palatino Linotype",serif}
+.qs li::before{content:counter(q) ".";color:var(--amber);font:600 16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+footer{text-align:left}
+@media(prefers-reduced-motion:no-preference){.cells span.on,.cells span.min{animation:fill .5s ease-out both;animation-delay:calc(var(--i)*18ms)}@keyframes fill{from{transform:scale(.4);opacity:0}}}
+</style>
+</head>
+<body>
+
+<section class="band">
+  <div class="wrap hero">
+    <div>
+      <h1>Atomic</h1>
+      <p class="lede">A habit tracker that helps you notice who you are becoming, not just count what you did.</p>
+      <p class="sub" style="margin-top:14px">I built Atomic and I would love you to live with it for a few days and tell me honestly what works and what doesn't. It takes about fifteen minutes to set up, then a minute a day.</p>
+      <div class="cta">
+        <a class="link" href="./">Open Atomic</a>
+        <a class="ghost" href="#start">How to start</a>
+      </div>
+      <p class="note" style="margin-top:8px">atomic-lemon-two.vercel.app</p>
+    </div>
+    <div class="grid" aria-label="Example of the Today screen: three habits over the last 21 days">
+      <p class="greet">9 votes this week for <i>a reader</i>.</p>
+      <p class="sub" style="margin:0;font-size:14px">Every check-in is a vote for the person you want to be.</p>
+      <div id="rows">
+        <div class="row" style="--c:var(--learn)"><div class="who">A reader<small>Read 10 pages</small></div><div class="cells" role="img" aria-label="Read 10 pages: last 21 days"><span class="on" style="--i:0"></span><span class="on" style="--i:1"></span><span class="" style="--i:2"></span><span class="on" style="--i:3"></span><span class="on" style="--i:4"></span><span class="on" style="--i:5"></span><span class="" style="--i:6"></span><span class="on" style="--i:7"></span><span class="on" style="--i:8"></span><span class="on" style="--i:9"></span><span class="on" style="--i:10"></span><span class="" style="--i:11"></span><span class="on" style="--i:12"></span><span class="on" style="--i:13"></span><span class="on" style="--i:14"></span><span class="min" style="--i:15"></span><span class="" style="--i:16"></span><span class="on" style="--i:17"></span><span class="on" style="--i:18"></span><span class="on" style="--i:19"></span><span class="today" style="--i:20"></span></div></div>
+        <div class="row" style="--c:var(--health)"><div class="who">Someone who moves<small>Morning walk</small></div><div class="cells" role="img" aria-label="Morning walk: last 21 days"><span class="on" style="--i:21"></span><span class="" style="--i:22"></span><span class="on" style="--i:23"></span><span class="on" style="--i:24"></span><span class="" style="--i:25"></span><span class="on" style="--i:26"></span><span class="on" style="--i:27"></span><span class="on" style="--i:28"></span><span class="" style="--i:29"></span><span class="" style="--i:30"></span><span class="on" style="--i:31"></span><span class="on" style="--i:32"></span><span class="on" style="--i:33"></span><span class="" style="--i:34"></span><span class="on" style="--i:35"></span><span class="on" style="--i:36"></span><span class="on" style="--i:37"></span><span class="on" style="--i:38"></span><span class="" style="--i:39"></span><span class="on" style="--i:40"></span><span class="on today" style="--i:41"></span></div></div>
+        <div class="row" style="--c:var(--mind)"><div class="who">A calm mind<small>Breathe for 5 minutes</small></div><div class="cells" role="img" aria-label="Breathe for 5 minutes: last 21 days"><span class="" style="--i:42"></span><span class="on" style="--i:43"></span><span class="on" style="--i:44"></span><span class="on" style="--i:45"></span><span class="" style="--i:46"></span><span class="" style="--i:47"></span><span class="on" style="--i:48"></span><span class="on" style="--i:49"></span><span class="on" style="--i:50"></span><span class="" style="--i:51"></span><span class="on" style="--i:52"></span><span class="on" style="--i:53"></span><span class="on" style="--i:54"></span><span class="on" style="--i:55"></span><span class="min" style="--i:56"></span><span class="" style="--i:57"></span><span class="on" style="--i:58"></span><span class="on" style="--i:59"></span><span class="on" style="--i:60"></span><span class="" style="--i:61"></span><span class="on today" style="--i:62"></span></div></div>
+      </div>
+      <div class="legend"><span><b style="background:var(--learn)"></b>Done</span><span><b style="background:var(--learn);opacity:.55"></b>Two-minute version</span><span><b style="background:var(--empty)"></b>Missed, noticed, not judged</span></div>
+      <p class="note" style="margin:10px 0 0">Example data.</p>
+    </div>
+  </div>
+</section>
+
+<section class="band tint">
+  <div class="wrap two">
+    <div>
+      <h2>Why I made it</h2>
+      <div class="ruled"><p>Most habit trackers act like spreadsheets or slot machines. They count streaks, celebrate checkmarks, and make you feel guilty the day you miss.</p><p>Atomic is built on a different idea: every habit is a vote for an identity. Reading ten pages is a vote for being a reader. A missed day is not a failure but information, and the app helps you see what it is telling you.</p><p>The goal is to bring the unconscious into consciousness: to notice your patterns before autopilot takes over, and to have a calm place to reflect on them.</p></div>
+    </div>
+    <div>
+      <h2>What makes it different</h2>
+      <div class="feats">
+        <div class="feat"><h3>Identity, not streaks</h3><p>Each habit belongs to who you are becoming. Today leads with your votes, not your streaks.</p></div>
+        <div class="feat"><h3>Misses are data</h3><p>Skip a day and Atomic asks what got in the way, then offers the two-minute version so you never miss twice.</p></div>
+        <div class="feat"><h3>Patterns with proof</h3><p>After a couple of weeks Insights shows things like which weekday slips, or what usually happens the day before a streak breaks, with the dates behind it.</p></div>
+        <div class="feat"><h3>Private by design</h3><p>No account. Your habits and journal stay in your browser, and you can lock them with a passphrase.</p></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="start">
+  <div class="wrap two">
+    <div>
+      <h2>Try it in fifteen minutes</h2>
+      <ol class="steps">
+        <li><div><h3>Add one or two habits</h3><p>On Today, press New Habit. Give it a name and the identity it votes for, such as "Read 10 pages" and "A reader". Small is better.</p></div></li>
+        <li><div><h3>Check in</h3><p>Tap Mark done today, then pick how it felt. If you skip, tap Skip today and say what got in the way.</p></div></li>
+        <li><div><h3>Write a page in the Journal</h3><p>Answer the day's question on the lined page, or press Try another question.</p></div></li>
+        <li><div><h3>Describe your future self</h3><p>In Me, under You, write who you are becoming and three things that person does. This unlocks the Future Self chat.</p></div></li>
+        <li><div><h3>Talk to both chat modes</h3><p>Ask the Objective Mirror about your habits, and your Future Self about a hard moment.</p></div></li>
+        <li><div><h3>Come back daily</h3><p>Check in for a few days. Insights fills in as data arrives, and a weekly review opens on Sunday evening.</p></div></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Two voices in Chat</h2>
+      <p class="sub">Chat has two modes with different jobs. They stay in their lane and point you to the other when a question belongs there.</p>
+      <div class="modes">
+        <div class="mode" style="--c:var(--slate)"><h3>The Objective Mirror</h3><q>Reading is at 43% of days this month, mostly in the evening. What was different on the days it happened?</q><small>Facts and patterns from your data. No advice, no cheerleading.</small></div>
+        <div class="mode" style="--c:var(--amber)"><h3>Your Future Self</h3><q>I remember the tired nights too. Our rule is one page before the phone. Which page will you open tonight?</q><small>Speaks from the future self you describe. Never quotes numbers.</small></div>
+      </div>
+      <h2 style="margin-top:36px">Good to know</h2>
+      <ul class="plain">
+        <li><b>Your copy is your own.</b> Everyone gets a separate, empty app. Nobody, including me, can see your habits or journal.</li>
+        <li><b>Use the same browser.</b> Your data lives in the browser you use. Clearing site data erases it, so press Download backup in Me if you want a copy.</li>
+        <li><b>Chat sends a summary.</b> Replies come from Google Gemini through the site. Only the summary shown in the lock chip above the chat is sent, never your journal unless you tick the box for that message. Entries marked "Never send to AI" are never sent.</li>
+        <li><b>30 chat messages a day.</b> After that, Chat gives offline reflections until tomorrow.</li>
+        <li><b>Phone or computer.</b> Both work, but each device and browser keeps its own copy, so pick one and stay with it for the week.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="band tint">
+  <div class="wrap two">
+    <div>
+      <h2>What I would love to hear</h2>
+      <ol class="qs">
+        <li>Did the first five minutes make sense without help? Where did you hesitate?</li>
+        <li>Does thinking of habits as votes for an identity change how you feel about them?</li>
+        <li>How did a missed day feel in Atomic, compared with other apps you have used?</li>
+        <li>Were the chat replies useful, and did the two modes feel distinct?</li>
+        <li>Did anything feel confusing, slow, broken or out of place, on phone or computer?</li>
+        <li>Would you keep using it after this week? What would make you?</li>
+      </ol>
+    </div>
+    <div>
+      <h2>How to send feedback</h2>
+      <p>Reply to the message this link came in, whenever something strikes you. Rough notes are perfect, and screenshots help a lot.</p>
+      <p class="sub">Please mention whether you were on a phone or a computer, and which browser.</p>
+      <footer style="margin-top:28px">
+        <p class="voice" style="font-size:22px;line-height:1.35;margin:0">Thank you for giving it a few days. Every note shapes what Atomic becomes.</p>
+        <div class="cta"><a class="link" href="./">Open Atomic</a></div>
+      </footer>
+    </div>
+  </div>
+</section>
+
+</body></html>

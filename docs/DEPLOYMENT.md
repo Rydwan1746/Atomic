@@ -53,6 +53,7 @@ For Google's full error text, open the project in Vercel, go to **Logs**, and fi
 **Locally:** `python3 -m http.server` cannot run the function, so Chat shows "Atomic AI only runs on the deployed site". To test it on your computer, install the Vercel CLI and run `vercel dev` in the project folder (it reads the environment variables after `vercel env pull`).
 
 For a review round:
+- **Reviewer guide:** `guide.html` is served at `/guide.html` (for example `https://atomic-lemon-two.vercel.app/guide.html`). It explains the app, how to start, privacy, and what feedback to send. Share it alongside the app link.
 - **Share the production address only.** Preview addresses are usually behind a Vercel login (Settings > Deployment Protection), and each address keeps its own separate data, so a reviewer moving between addresses would see an empty app.
 - **Leave Vercel Analytics and Speed Insights off.** They add tracking scripts, which the PRD rules out (no tracking), and the security policy would block them.
 - **Plan:** the free Hobby plan is for personal, non-commercial projects. A commercial launch needs the Pro plan.
